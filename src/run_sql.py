@@ -21,7 +21,5 @@ def main():
         print(" | ".join(columns))
         for row in cursor.fetchall():
             print(" | ".join(str(v) for v in row))
-
-
 if __name__ == "__main__":
     main()
