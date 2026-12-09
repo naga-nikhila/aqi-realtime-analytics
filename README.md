@@ -1,5 +1,7 @@
 # Real-Time Air Quality Analytics Platform
 
+![Dashboard screenshot](docs/dashboard.png)
+
 A data pipeline that collects live air-quality (AQI) data for Indian cities, stores it in a SQL database, and analyses it with SQL. A dashboard and forecasting model are being added.
 
 ## What it does

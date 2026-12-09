@@ -52,7 +52,8 @@ latest = df.sort_values("recorded_at").groupby("city_name").tail(1).sort_values(
 st.subheader("Latest AQI by city")
 cols = st.columns(len(latest))
 for col, (_, row) in zip(cols, latest.iterrows()):
-    col.metric(row["city_name"], int(row["aqi"]), aqi_category(row["aqi"]), delta_color="off")
+    col.metric(row["city_name"], int(row["aqi"]))
+    col.caption(aqi_category(row["aqi"]))
 
 fig_bar = px.bar(latest, x="city_name", y="aqi", color="aqi",
                  color_continuous_scale="RdYlGn_r", labels={"city_name": "City", "aqi": "AQI"})
