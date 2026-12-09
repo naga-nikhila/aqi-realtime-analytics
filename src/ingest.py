@@ -1,5 +1,6 @@
 import logging
 import os
+import time
 
 import requests
 from dotenv import load_dotenv
@@ -14,19 +15,27 @@ BASE_URL = "https://api.waqi.info/feed/{city}/"
 CITIES = ["hyderabad", "delhi", "mumbai", "bangalore", "chennai", "kolkata"]
 
 
-def fetch_city(city):
-    """Call the API for one city. Returns the 'data' dict, or None on failure."""
+def fetch_city(city, retries=3, wait_seconds=10):
+    """Call the API for one city, retrying on network errors.
+    Returns the 'data' dict, or None on failure."""
     if not API_KEY:
         raise RuntimeError("AQI_API_KEY not found. Check your .env file.")
 
     url = BASE_URL.format(city=city)
-    try:
-        response = requests.get(url, params={"token": API_KEY}, timeout=10)
-        response.raise_for_status()
-        payload = response.json()
-    except (requests.RequestException, ValueError) as error:
-        logger.error("Request failed for %s: %s", city, error)
-        return None
+    payload = None
+
+    for attempt in range(1, retries + 1):
+        try:
+            response = requests.get(url, params={"token": API_KEY}, timeout=10)
+            response.raise_for_status()
+            payload = response.json()
+            break
+        except (requests.RequestException, ValueError) as error:
+            logger.warning("Attempt %d/%d failed for %s: %s", attempt, retries, city, error)
+            if attempt == retries:
+                logger.error("Giving up on %s after %d attempts", city, retries)
+                return None
+            time.sleep(wait_seconds)
 
     if payload.get("status") != "ok":
         logger.error("API returned an error for %s: %s", city, payload.get("data"))
