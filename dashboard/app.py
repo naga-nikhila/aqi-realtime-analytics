@@ -1,13 +1,32 @@
+import os
 import sqlite3
 from pathlib import Path
 
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+from dotenv import load_dotenv
 
-DB_PATH = Path(__file__).resolve().parent.parent / "data" / "aqi.db"
+load_dotenv()
+
+SQLITE_PATH = Path(__file__).resolve().parent.parent / "data" / "aqi.db"
+
+QUERY = """SELECT c.city_name, r.recorded_at, r.aqi, r.pm25, r.pm10
+           FROM readings r JOIN cities c ON c.city_id = r.city_id
+           ORDER BY r.recorded_at"""
+COLUMNS = ["city_name", "recorded_at", "aqi", "pm25", "pm10"]
 
 st.set_page_config(page_title="India AQI Monitor", layout="wide")
+
+
+def get_database_url():
+    url = os.getenv("DATABASE_URL")
+    if url:
+        return url
+    try:
+        return st.secrets["DATABASE_URL"]
+    except Exception:
+        return None
 
 
 def aqi_category(aqi):
@@ -26,14 +45,20 @@ def aqi_category(aqi):
 
 @st.cache_data(ttl=300)
 def load_data():
-    conn = sqlite3.connect(DB_PATH)
-    df = pd.read_sql_query(
-        """SELECT c.city_name, r.recorded_at, r.aqi, r.pm25, r.pm10
-           FROM readings r JOIN cities c ON c.city_id = r.city_id
-           ORDER BY r.recorded_at""",
-        conn,
-    )
-    conn.close()
+    url = get_database_url()
+    if url:
+        import psycopg
+
+        with psycopg.connect(url) as conn:
+            rows = conn.execute(QUERY).fetchall()
+    else:
+        conn = sqlite3.connect(SQLITE_PATH)
+        rows = conn.execute(QUERY).fetchall()
+        conn.close()
+
+    df = pd.DataFrame(rows, columns=COLUMNS)
+    if df.empty:
+        return df
     df["recorded_at"] = pd.to_datetime(df["recorded_at"], utc=True).dt.tz_convert("Asia/Kolkata")
     df["city_name"] = df["city_name"].str.title()
     return df
@@ -68,4 +93,8 @@ fig_line = px.line(trend, x="recorded_at", y="aqi", color="city_name", markers=T
                    labels={"recorded_at": "Time (IST)", "aqi": "AQI", "city_name": "City"})
 st.plotly_chart(fig_line, width="stretch")
 
-st.caption(f"Total readings stored: {len(df)}")
+source = "cloud database" if get_database_url() else "local database"
+st.caption(
+    f"Total readings stored: {len(df)} | Source: {source} | "
+    f"Latest reading: {df['recorded_at'].max():%Y-%m-%d %H:%M} IST"
+)
