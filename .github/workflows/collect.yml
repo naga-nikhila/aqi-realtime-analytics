@@ -26,3 +26,4 @@ jobs:
           AQI_API_KEY: ${{ secrets.AQI_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python -m src.main
+# Hourly AQI collection at minute 17 (UTC)
